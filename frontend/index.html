@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rw-refurbish 二手设备翻新工单</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Refurbish Workbench</p>
+        <h1>二手设备翻新工单</h1>
+      </div>
+      <div class="top-actions">
+        <select id="statusFilter" aria-label="按状态筛选"></select>
+        <button id="refreshBtn" class="secondary-btn" type="button">刷新</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="workspace">
+        <div class="stats-grid">
+          <div class="stat-tile">
+            <span>全部工单</span>
+            <strong id="totalOrders">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>待诊断</span>
+            <strong id="pendingDiagnosis">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>翻新中</span>
+            <strong id="inRefurbishment">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>待交付</span>
+            <strong id="readyCount">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>报价金额</span>
+            <strong id="quotedAmount">¥0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>预计毛利</span>
+            <strong id="grossProfit">¥0</strong>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>工单队列</h2>
+            <p>从收机到诊断、报价、翻新、质检、交付。</p>
+          </div>
+        </div>
+        <div id="orderList" class="order-list"></div>
+      </section>
+
+      <aside class="side-panel">
+        <h2>登记设备</h2>
+        <form id="intakeForm" class="form-grid">
+          <label>
+            客户姓名
+            <input name="customerName" required value="赵启明" />
+          </label>
+          <label>
+            联系电话
+            <input name="customerPhone" required value="13700003333" />
+          </label>
+          <label>
+            来源
+            <select name="source">
+              <option>门店回收</option>
+              <option>线上寄修</option>
+              <option>批量采购</option>
+              <option>售后返修</option>
+            </select>
+          </label>
+          <label>
+            优先级
+            <select name="priority">
+              <option value="normal">普通</option>
+              <option value="urgent">加急</option>
+              <option value="low">低</option>
+            </select>
+          </label>
+          <label>
+            设备类型
+            <input name="category" required value="平板电脑" />
+          </label>
+          <label>
+            品牌
+            <input name="brand" required value="Microsoft" />
+          </label>
+          <label>
+            型号
+            <input name="model" required value="Surface Pro 8" />
+          </label>
+          <label>
+            序列号
+            <input name="serialNo" value="SP8-2026-0614" />
+          </label>
+          <label>
+            外观等级
+            <select name="appearance">
+              <option>A级</option>
+              <option selected>B级</option>
+              <option>C级</option>
+              <option>D级</option>
+            </select>
+          </label>
+          <label>
+            随机附件
+            <input name="accessories" value="键盘盖、充电器" />
+          </label>
+          <button class="primary-btn full" type="submit">创建工单</button>
+          <p id="formMessage" class="form-message"></p>
+        </form>
+      </aside>
+    </main>
+
+    <dialog id="actionDialog">
+      <form id="actionForm" method="dialog">
+        <div class="dialog-head">
+          <h2 id="dialogTitle">处理工单</h2>
+          <button id="closeDialogBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div id="dialogBody" class="dialog-body"></div>
+        <div class="dialog-actions">
+          <button class="secondary-btn" type="button" id="dialogCancelBtn">取消</button>
+          <button class="primary-btn" type="submit" id="dialogSubmitBtn">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

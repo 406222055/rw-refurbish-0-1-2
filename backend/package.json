@@ -1,0 +1,10 @@
+{
+  "name": "rw-refurbish-backend",
+  "version": "1.0.0",
+  "description": "二手设备翻新工单系统后端服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "UNLICENSED"
+}

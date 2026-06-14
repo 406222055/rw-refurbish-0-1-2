@@ -1,0 +1,126 @@
+{
+  "workOrders": [
+    {
+      "id": "wo-demo-001",
+      "orderNo": "RW20260614001",
+      "status": "refurbishing",
+      "priority": "urgent",
+      "source": "门店回收",
+      "createdAt": "2026-06-14T09:20:00.000Z",
+      "updatedAt": "2026-06-14T10:50:00.000Z",
+      "customer": {
+        "name": "林知远",
+        "phone": "13800001111"
+      },
+      "device": {
+        "category": "笔记本电脑",
+        "brand": "Lenovo",
+        "model": "ThinkPad T14",
+        "serialNo": "PF3R0019",
+        "appearance": "B级",
+        "accessories": "电源适配器"
+      },
+      "diagnosis": {
+        "fault": "电池衰减明显，C面轻微磨损，键盘两枚键帽松动。",
+        "result": "更换电池和键帽，清灰后可进入二次销售。",
+        "technician": "周岚",
+        "checkedAt": "2026-06-14T10:10:00.000Z"
+      },
+      "quote": {
+        "items": [
+          {
+            "name": "电池更换",
+            "cost": 260,
+            "price": 420
+          },
+          {
+            "name": "键帽与清洁",
+            "cost": 40,
+            "price": 120
+          }
+        ],
+        "costTotal": 300,
+        "priceTotal": 540,
+        "confirmed": true,
+        "confirmedAt": "2026-06-14T10:35:00.000Z"
+      },
+      "refurbishments": [
+        {
+          "id": "rf-demo-001",
+          "content": "已完成拆机清灰，电池到货后继续处理。",
+          "operator": "陈一",
+          "hours": 1.5,
+          "createdAt": "2026-06-14T10:50:00.000Z"
+        }
+      ],
+      "qualityCheck": null,
+      "delivery": null
+    },
+    {
+      "id": "wo-demo-002",
+      "orderNo": "RW20260614002",
+      "status": "ready",
+      "priority": "normal",
+      "source": "线上寄修",
+      "createdAt": "2026-06-13T07:30:00.000Z",
+      "updatedAt": "2026-06-14T08:40:00.000Z",
+      "customer": {
+        "name": "唐予",
+        "phone": "13900002222"
+      },
+      "device": {
+        "category": "手机",
+        "brand": "Apple",
+        "model": "iPhone 13",
+        "serialNo": "F17X2JQ2Q05D",
+        "appearance": "C级",
+        "accessories": "无"
+      },
+      "diagnosis": {
+        "fault": "屏幕划痕、尾插接触不稳、电池健康度 78%。",
+        "result": "更换尾插与电池，外观抛光后可出库。",
+        "technician": "周岚",
+        "checkedAt": "2026-06-13T09:10:00.000Z"
+      },
+      "quote": {
+        "items": [
+          {
+            "name": "尾插组件",
+            "cost": 90,
+            "price": 180
+          },
+          {
+            "name": "电池",
+            "cost": 140,
+            "price": 260
+          },
+          {
+            "name": "外观清洁抛光",
+            "cost": 30,
+            "price": 90
+          }
+        ],
+        "costTotal": 260,
+        "priceTotal": 530,
+        "confirmed": true,
+        "confirmedAt": "2026-06-13T10:00:00.000Z"
+      },
+      "refurbishments": [
+        {
+          "id": "rf-demo-002",
+          "content": "尾插、电池已更换，整机充放电正常。",
+          "operator": "罗立",
+          "hours": 2,
+          "createdAt": "2026-06-13T16:10:00.000Z"
+        }
+      ],
+      "qualityCheck": {
+        "result": "pass",
+        "inspector": "秦望",
+        "notes": "屏幕触控、相机、充电、Wi-Fi 和通话测试通过。",
+        "checkedAt": "2026-06-14T08:40:00.000Z"
+      },
+      "delivery": null
+    }
+  ]
+}
