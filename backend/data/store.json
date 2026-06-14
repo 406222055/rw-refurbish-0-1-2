@@ -1,4 +1,18 @@
 {
+  "customers": [
+    {
+      "id": "cust-demo-001",
+      "name": "林知远",
+      "phone": "13800001111",
+      "createdAt": "2026-06-10T08:00:00.000Z"
+    },
+    {
+      "id": "cust-demo-002",
+      "name": "唐予",
+      "phone": "13900002222",
+      "createdAt": "2026-06-12T08:00:00.000Z"
+    }
+  ],
   "workOrders": [
     {
       "id": "wo-demo-001",
@@ -8,6 +22,7 @@
       "source": "门店回收",
       "createdAt": "2026-06-14T09:20:00.000Z",
       "updatedAt": "2026-06-14T10:50:00.000Z",
+      "customerId": "cust-demo-001",
       "customer": {
         "name": "林知远",
         "phone": "13800001111"
@@ -64,6 +79,7 @@
       "source": "线上寄修",
       "createdAt": "2026-06-13T07:30:00.000Z",
       "updatedAt": "2026-06-14T08:40:00.000Z",
+      "customerId": "cust-demo-002",
       "customer": {
         "name": "唐予",
         "phone": "13900002222"
@@ -120,6 +136,33 @@
         "notes": "屏幕触控、相机、充电、Wi-Fi 和通话测试通过。",
         "checkedAt": "2026-06-14T08:40:00.000Z"
       },
+      "delivery": null
+    },
+    {
+      "id": "wo-4bd873e0-23c1-4ef9-947a-f144080133e2",
+      "orderNo": "RW20260614003",
+      "status": "intake",
+      "priority": "normal",
+      "source": "门店回收",
+      "createdAt": "2026-06-14T11:07:11.871Z",
+      "updatedAt": "2026-06-14T11:07:11.871Z",
+      "customerId": "cust-demo-001",
+      "customer": {
+        "name": "林知远",
+        "phone": "13800001111"
+      },
+      "device": {
+        "category": "平板电脑",
+        "brand": "Microsoft",
+        "model": "Surface Pro 8",
+        "serialNo": "SP8-2026-0614",
+        "appearance": "B级",
+        "accessories": "键盘盖、充电器"
+      },
+      "diagnosis": null,
+      "quote": null,
+      "refurbishments": [],
+      "qualityCheck": null,
       "delivery": null
     }
   ]

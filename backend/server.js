@@ -18,7 +18,25 @@ const statusLabels = {
   cancelled: '已取消'
 };
 
+function buildDefaultCustomers() {
+  return [
+    {
+      id: 'cust-demo-001',
+      name: '林知远',
+      phone: '13800001111',
+      createdAt: '2026-06-10T08:00:00.000Z'
+    },
+    {
+      id: 'cust-demo-002',
+      name: '唐予',
+      phone: '13900002222',
+      createdAt: '2026-06-12T08:00:00.000Z'
+    }
+  ];
+}
+
 const defaultStore = {
+  customers: buildDefaultCustomers(),
   workOrders: [
     {
       id: 'wo-demo-001',
@@ -28,6 +46,7 @@ const defaultStore = {
       source: '门店回收',
       createdAt: '2026-06-14T09:20:00.000Z',
       updatedAt: '2026-06-14T10:50:00.000Z',
+      customerId: 'cust-demo-001',
       customer: {
         name: '林知远',
         phone: '13800001111'
@@ -76,6 +95,7 @@ const defaultStore = {
       source: '线上寄修',
       createdAt: '2026-06-13T07:30:00.000Z',
       updatedAt: '2026-06-14T08:40:00.000Z',
+      customerId: 'cust-demo-002',
       customer: {
         name: '唐予',
         phone: '13900002222'
@@ -125,10 +145,50 @@ const defaultStore = {
   ]
 };
 
+function migrateStore(store) {
+  let changed = false;
+  if (!store.customers) {
+    store.customers = [];
+    changed = true;
+  }
+  store.workOrders = store.workOrders || [];
+  for (const order of store.workOrders) {
+    if (!order.customerId && order.customer) {
+      const phone = String(order.customer.phone || '').trim();
+      const name = String(order.customer.name || '').trim();
+      let cust = store.customers.find(c => String(c.phone || '').trim() === phone && phone);
+      if (!cust) {
+        cust = {
+          id: `cust-${randomUUID()}`,
+          name,
+          phone,
+          createdAt: order.createdAt || nowIso()
+        };
+        store.customers.push(cust);
+      }
+      order.customerId = cust.id;
+      changed = true;
+    }
+    if (!order.customer && order.customerId) {
+      const cust = store.customers.find(c => c.id === order.customerId);
+      if (cust) {
+        order.customer = { name: cust.name, phone: cust.phone };
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 function ensureStore() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   if (!fs.existsSync(DATA_FILE)) {
     fs.writeFileSync(DATA_FILE, JSON.stringify(defaultStore, null, 2));
+    return;
+  }
+  const store = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  if (migrateStore(store)) {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2));
   }
 }
 
@@ -204,6 +264,84 @@ function getWorkOrder(store, id) {
   return store.workOrders.find(item => item.id === id);
 }
 
+function getCustomer(store, id) {
+  return store.customers.find(item => item.id === id);
+}
+
+function findCustomerByPhone(store, phone) {
+  const p = String(phone || '').trim();
+  if (!p) return null;
+  return store.customers.find(item => String(item.phone || '').trim() === p);
+}
+
+function searchCustomers(store, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  return store.customers
+    .filter(c =>
+      String(c.name || '').toLowerCase().includes(q) ||
+      String(c.phone || '').toLowerCase().includes(q)
+    )
+    .slice(0, 20);
+}
+
+function getCustomerProfile(store, customerId) {
+  const customer = getCustomer(store, customerId);
+  if (!customer) return null;
+  const orders = store.workOrders
+    .filter(o => o.customerId === customerId)
+    .map(buildOrderView)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+  const deviceSet = new Map();
+  for (const order of orders) {
+    const key = `${order.device.brand}|${order.device.model}|${order.device.category}`;
+    if (!deviceSet.has(key)) {
+      deviceSet.set(key, {
+        brand: order.device.brand,
+        model: order.device.model,
+        category: order.device.category,
+        serialNo: order.device.serialNo,
+        count: 0
+      });
+    }
+    deviceSet.get(key).count++;
+  }
+  const devices = Array.from(deviceSet.values());
+
+  const active = orders.filter(item => !['delivered', 'cancelled'].includes(item.status));
+  const quotedAmount = orders.reduce((sum, item) => sum + (item.quote?.priceTotal || 0), 0);
+  const grossProfit = orders.reduce((sum, item) => sum + item.grossProfit, 0);
+  const delivered = orders.filter(o => o.status === 'delivered');
+
+  const deliveries = delivered.map(o => ({
+    orderNo: o.orderNo,
+    device: o.device,
+    deliveredAt: o.delivery?.deliveredAt,
+    receiver: o.delivery?.receiver,
+    method: o.delivery?.method,
+    notes: o.delivery?.notes,
+    diagnosis: o.diagnosis?.result,
+    quote: o.quote
+  }));
+
+  return {
+    customer,
+    stats: {
+      totalOrders: orders.length,
+      activeOrders: active.length,
+      deliveredOrders: delivered.length,
+      cancelledOrders: orders.filter(o => o.status === 'cancelled').length,
+      quotedAmount,
+      grossProfit,
+      deviceCount: devices.length
+    },
+    devices,
+    deliveries,
+    orders
+  };
+}
+
 function quoteTotals(items) {
   return items.reduce((totals, item) => {
     totals.costTotal += item.cost;
@@ -268,8 +406,33 @@ function getDashboard(store) {
   };
 }
 
+function findOrCreateCustomer(store, payload) {
+  const phone = String(payload.customerPhone || '').trim();
+  const name = String(payload.customerName || '').trim();
+  let customer = null;
+  if (payload.customerId) {
+    customer = getCustomer(store, payload.customerId);
+  }
+  if (!customer && phone) {
+    customer = findCustomerByPhone(store, phone);
+  }
+  if (!customer) {
+    customer = {
+      id: `cust-${randomUUID()}`,
+      name,
+      phone,
+      createdAt: nowIso()
+    };
+    store.customers.push(customer);
+  } else if (name && customer.name !== name) {
+    customer.name = name;
+  }
+  return customer;
+}
+
 function createWorkOrder(store, payload) {
   required(payload, ['customerName', 'customerPhone', 'category', 'brand', 'model', 'appearance']);
+  const customer = findOrCreateCustomer(store, payload);
   const now = nowIso();
   const order = {
     id: `wo-${randomUUID()}`,
@@ -279,9 +442,10 @@ function createWorkOrder(store, payload) {
     source: String(payload.source || '门店回收').trim(),
     createdAt: now,
     updatedAt: now,
+    customerId: customer.id,
     customer: {
-      name: String(payload.customerName).trim(),
-      phone: String(payload.customerPhone).trim()
+      name: customer.name,
+      phone: customer.phone
     },
     device: {
       category: String(payload.category).trim(),
@@ -401,6 +565,42 @@ async function handleApi(req, res, pathname) {
 
   if (req.method === 'GET' && pathname === '/api/dashboard') {
     sendJson(res, 200, getDashboard(store));
+    return;
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/customers/search')) {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const results = searchCustomers(store, url.searchParams.get('q'));
+    sendJson(res, 200, results);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/customers') {
+    const list = store.customers
+      .slice()
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      .map(c => {
+        const orders = store.workOrders.filter(o => o.customerId === c.id);
+        return {
+          ...c,
+          orderCount: orders.length,
+          lastOrderAt: orders.length
+            ? orders.reduce((latest, o) => (o.updatedAt > latest ? o.updatedAt : latest), orders[0].updatedAt)
+            : null
+        };
+      });
+    sendJson(res, 200, list);
+    return;
+  }
+
+  const customerMatch = pathname.match(/^\/api\/customers\/([^/]+)$/);
+  if (customerMatch && req.method === 'GET') {
+    const profile = getCustomerProfile(store, customerMatch[1]);
+    if (!profile) {
+      sendError(res, 404, '客户不存在');
+      return;
+    }
+    sendJson(res, 200, profile);
     return;
   }
 

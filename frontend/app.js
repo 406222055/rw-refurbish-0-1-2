@@ -1,7 +1,14 @@
 const state = {
   dashboard: null,
   statusFilter: 'all',
-  pendingSubmit: null
+  pendingSubmit: null,
+  currentView: 'dashboard',
+  customers: [],
+  currentCustomerId: null,
+  customerProfile: null,
+  selectedLookupCustomerId: null,
+  lookupSearchTimer: null,
+  listSearchTimer: null
 };
 
 const money = new Intl.NumberFormat('zh-CN', {
@@ -28,7 +35,22 @@ const els = {
   dialogCancelBtn: document.querySelector('#dialogCancelBtn'),
   dialogTitle: document.querySelector('#dialogTitle'),
   dialogBody: document.querySelector('#dialogBody'),
-  dialogSubmitBtn: document.querySelector('#dialogSubmitBtn')
+  dialogSubmitBtn: document.querySelector('#dialogSubmitBtn'),
+  navTabs: document.querySelectorAll('.nav-tab'),
+  dashboardView: document.querySelector('#dashboardView'),
+  customersView: document.querySelector('#customersView'),
+  customerListView: document.querySelector('#customerListView'),
+  customerProfileView: document.querySelector('#customerProfileView'),
+  customerList: document.querySelector('#customerList'),
+  customerSearchInput: document.querySelector('#customerSearchInput'),
+  customerProfile: document.querySelector('#customerProfile'),
+  backToCustomerList: document.querySelector('#backToCustomerList'),
+  customerLookup: document.querySelector('#customerLookup'),
+  customerLookupResults: document.querySelector('#customerLookupResults'),
+  customerId: document.querySelector('#customerId'),
+  customerNameInput: document.querySelector('#customerNameInput'),
+  customerPhoneInput: document.querySelector('#customerPhoneInput'),
+  customerMatchHint: document.querySelector('#customerMatchHint')
 };
 
 async function request(url, options = {}) {
@@ -72,6 +94,39 @@ function badgeClass(order) {
 async function loadDashboard() {
   state.dashboard = await request('/api/dashboard');
   render();
+}
+
+async function loadCustomers() {
+  state.customers = await request('/api/customers');
+  renderCustomerList();
+}
+
+async function loadCustomerProfile(id) {
+  state.currentCustomerId = id;
+  state.customerProfile = await request(`/api/customers/${id}`);
+  els.customerProfileView.classList.remove('hidden');
+  els.customerListView.classList.add('hidden');
+  renderCustomerProfile();
+}
+
+function switchView(view) {
+  state.currentView = view;
+  els.navTabs.forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.view === view);
+  });
+  if (view === 'dashboard') {
+    els.dashboardView.classList.remove('hidden');
+    els.customersView.classList.add('hidden');
+    render();
+  } else {
+    els.dashboardView.classList.add('hidden');
+    els.customersView.classList.remove('hidden');
+    els.customerProfileView.classList.add('hidden');
+    els.customerListView.classList.remove('hidden');
+    state.currentCustomerId = null;
+    state.customerProfile = null;
+    loadCustomers();
+  }
 }
 
 function renderStatusOptions() {
@@ -123,7 +178,7 @@ function renderOrders() {
             </div>
             <h3>${escapeHtml(order.orderNo)} · ${escapeHtml(order.device.brand)} ${escapeHtml(order.device.model)}</h3>
             <p class="meta">
-              ${escapeHtml(order.customer.name)} ${escapeHtml(order.customer.phone)}<br>
+              <a href="#" class="customer-link" data-customer-id="${escapeHtml(order.customerId)}" style="color: var(--primary); text-decoration: none; font-weight: 600;">${escapeHtml(order.customer.name)}</a> ${escapeHtml(order.customer.phone)}<br>
               ${escapeHtml(order.device.category)} · ${escapeHtml(order.device.appearance)} · 序列号 ${escapeHtml(order.device.serialNo || '未填')}
             </p>
           </div>
@@ -167,6 +222,139 @@ function render() {
   renderOrders();
 }
 
+function renderCustomerList() {
+  const q = (els.customerSearchInput.value || '').trim().toLowerCase();
+  const list = q
+    ? state.customers.filter(c =>
+        String(c.name || '').toLowerCase().includes(q) ||
+        String(c.phone || '').toLowerCase().includes(q)
+      )
+    : state.customers;
+
+  if (!list.length) {
+    els.customerList.innerHTML = '<div class="empty">没有匹配的客户，请在右侧登记设备时创建</div>';
+    return;
+  }
+
+  els.customerList.innerHTML = list.map(c => `
+    <div class="customer-row" data-customer-id="${escapeHtml(c.id)}">
+      <div>
+        <h3>${escapeHtml(c.name)}</h3>
+        <p class="meta">${escapeHtml(c.phone)} · 建档 ${formatTime(c.createdAt)}${c.lastOrderAt ? ` · 最近工单 ${formatTime(c.lastOrderAt)}` : ''}</p>
+      </div>
+      <div class="customer-stats">
+        <span class="stat-chip">工单数<strong>${c.orderCount}</strong></span>
+      </div>
+      <button class="primary-btn" data-customer-id="${escapeHtml(c.id)}">查看档案</button>
+    </div>
+  `).join('');
+}
+
+function renderCustomerProfile() {
+  const p = state.customerProfile;
+  if (!p) return;
+  const { customer, stats, devices, deliveries, orders } = p;
+
+  els.customerProfile.innerHTML = `
+    <div class="profile-header">
+      <div>
+        <h2>${escapeHtml(customer.name)}</h2>
+        <p class="meta">${escapeHtml(customer.phone)} · 建档时间 ${formatTime(customer.createdAt)}</p>
+        <button class="secondary-btn" type="button" id="prefillIntakeBtn">用该客户信息登记新设备</button>
+      </div>
+    </div>
+
+    <div class="stats-grid profile-stats">
+      <div class="stat-tile">
+        <span>累计工单</span>
+        <strong>${stats.totalOrders}</strong>
+      </div>
+      <div class="stat-tile">
+        <span>进行中</span>
+        <strong>${stats.activeOrders}</strong>
+      </div>
+      <div class="stat-tile">
+        <span>已交付</span>
+        <strong>${stats.deliveredOrders}</strong>
+      </div>
+      <div class="stat-tile">
+        <span>已取消</span>
+        <strong>${stats.cancelledOrders}</strong>
+      </div>
+      <div class="stat-tile">
+        <span>累计报价</span>
+        <strong>${money.format(stats.quotedAmount)}</strong>
+      </div>
+      <div class="stat-tile">
+        <span>累计毛利</span>
+        <strong>${money.format(stats.grossProfit)}</strong>
+      </div>
+    </div>
+
+    <div class="profile-section">
+      <h3>设备型号（${stats.deviceCount}）</h3>
+      ${devices.length ? `
+        <div class="device-list">
+          ${devices.map(d => `
+            <div class="device-chip">
+              <strong>${escapeHtml(d.brand)} ${escapeHtml(d.model)}</strong>
+              <span> · ${escapeHtml(d.category)} · 送修 ${d.count} 次${d.serialNo ? ` · 序列号 ${escapeHtml(d.serialNo)}` : ''}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<div class="empty">暂无设备记录</div>'}
+    </div>
+
+    <div class="profile-section">
+      <h3>最终交付结论（${deliveries.length}）</h3>
+      ${deliveries.length ? `
+        <div class="delivery-list">
+          ${deliveries.map(d => `
+            <div class="delivery-row">
+              <strong>${escapeHtml(d.orderNo)} · ${escapeHtml(d.device.brand)} ${escapeHtml(d.device.model)}</strong>
+              <div class="delivery-meta">
+                交付方式：${escapeHtml(d.method)} · 接收人：${escapeHtml(d.receiver)} · 时间：${formatTime(d.deliveredAt)}<br>
+                诊断结论：${escapeHtml(d.diagnosis || '—')}${d.quote ? ` · 报价 ${money.format(d.quote.priceTotal)}` : ''}<br>
+                ${d.notes ? `备注：${escapeHtml(d.notes)}` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<div class="empty">暂无已交付工单</div>'}
+    </div>
+
+    <div class="profile-section">
+      <h3>全部工单（${orders.length}）</h3>
+      <div class="order-list-inline">
+        ${orders.map(o => `
+          <div class="order-inline-row">
+            <strong>${escapeHtml(o.orderNo)} · ${escapeHtml(o.device.brand)} ${escapeHtml(o.device.model)}</strong>
+            <span class="badge ${badgeClass(o)}" style="margin-left: 8px;">${escapeHtml(o.statusLabel)}</span>
+            <div class="order-meta">
+              创建：${formatTime(o.createdAt)} · 更新：${formatTime(o.updatedAt)} · 来源：${escapeHtml(o.source)}<br>
+              诊断：${escapeHtml(o.diagnosis?.result || '—')}${o.quote ? ` · 报价 ${money.format(o.quote.priceTotal)} / 毛利 ${money.format(o.grossProfit || 0)}` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  const prefillBtn = document.querySelector('#prefillIntakeBtn');
+  if (prefillBtn) {
+    prefillBtn.addEventListener('click', () => {
+      state.selectedLookupCustomerId = customer.id;
+      els.customerId.value = customer.id;
+      els.customerNameInput.value = customer.name;
+      els.customerPhoneInput.value = customer.phone;
+      els.customerMatchHint.textContent = `已关联客户：${customer.name} ${customer.phone}，新工单将归入该客户档案。`;
+      els.customerLookup.value = `${customer.name} ${customer.phone}`;
+      els.customerLookupResults.classList.add('hidden');
+      switchView('dashboard');
+    });
+  }
+}
+
 function formValues(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
@@ -175,11 +363,16 @@ async function submitIntake(event) {
   event.preventDefault();
   els.formMessage.textContent = '';
   try {
+    const payload = formValues(els.intakeForm);
     await request('/api/workorders', {
       method: 'POST',
-      body: JSON.stringify(formValues(els.intakeForm))
+      body: JSON.stringify(payload)
     });
-    els.formMessage.textContent = '工单已创建';
+    els.formMessage.textContent = '工单已创建，并已归入对应客户档案';
+    state.selectedLookupCustomerId = null;
+    els.customerId.value = '';
+    els.customerLookup.value = '';
+    els.customerMatchHint.textContent = '';
     await loadDashboard();
   } catch (error) {
     els.formMessage.textContent = error.message;
@@ -303,6 +496,17 @@ function cancelDialog(order) {
 }
 
 function handleOrderAction(event) {
+  const customerLink = event.target.closest('.customer-link');
+  if (customerLink) {
+    event.preventDefault();
+    const id = customerLink.dataset.customerId;
+    if (id) {
+      switchView('customers');
+      loadCustomerProfile(id);
+    }
+    return;
+  }
+
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const order = findOrder(button.dataset.id);
@@ -329,6 +533,9 @@ async function submitAction(event) {
     await state.pendingSubmit(payload);
     els.actionDialog.close();
     await loadDashboard();
+    if (state.currentView === 'customers' && state.currentCustomerId) {
+      await loadCustomerProfile(state.currentCustomerId);
+    }
   } catch (error) {
     alert(error.message);
   } finally {
@@ -336,16 +543,116 @@ async function submitAction(event) {
   }
 }
 
-els.refreshBtn.addEventListener('click', loadDashboard);
+async function performLookup(q) {
+  if (!q || q.length < 1) {
+    els.customerLookupResults.classList.add('hidden');
+    return;
+  }
+  const results = await request(`/api/customers/search?q=${encodeURIComponent(q)}`);
+  if (!results.length) {
+    els.customerLookupResults.innerHTML = '<div class="lookup-item">未找到匹配客户，将在提交时按下方信息新建</div>';
+    els.customerLookupResults.classList.remove('hidden');
+    return;
+  }
+  els.customerLookupResults.innerHTML = results.map(c => `
+    <div class="lookup-item" data-customer-id="${escapeHtml(c.id)}" data-name="${escapeHtml(c.name)}" data-phone="${escapeHtml(c.phone)}">
+      <strong>${escapeHtml(c.name)}</strong><small>${escapeHtml(c.phone)}</small>
+    </div>
+  `).join('');
+  els.customerLookupResults.classList.remove('hidden');
+}
+
+function handleLookupResultClick(event) {
+  const item = event.target.closest('.lookup-item[data-customer-id]');
+  if (!item) return;
+  const id = item.dataset.customerId;
+  const name = item.dataset.name;
+  const phone = item.dataset.phone;
+  state.selectedLookupCustomerId = id;
+  els.customerId.value = id;
+  els.customerNameInput.value = name;
+  els.customerPhoneInput.value = phone;
+  els.customerLookup.value = `${name} ${phone}`;
+  els.customerMatchHint.textContent = `已命中客户：${name} ${phone}，新工单将归入该客户档案，不重复创建。`;
+  els.customerLookupResults.classList.add('hidden');
+}
+
+function clearLookupIfEditing() {
+  if (state.selectedLookupCustomerId) {
+    state.selectedLookupCustomerId = null;
+    els.customerId.value = '';
+    els.customerMatchHint.textContent = '';
+  }
+}
+
+els.navTabs.forEach(tab => {
+  tab.addEventListener('click', () => switchView(tab.dataset.view));
+});
+
+els.refreshBtn.addEventListener('click', async () => {
+  if (state.currentView === 'dashboard') {
+    await loadDashboard();
+  } else {
+    if (state.currentCustomerId) {
+      await loadCustomerProfile(state.currentCustomerId);
+    } else {
+      await loadCustomers();
+    }
+  }
+});
+
 els.statusFilter.addEventListener('change', event => {
   state.statusFilter = event.target.value;
   renderOrders();
 });
+
 els.intakeForm.addEventListener('submit', submitIntake);
 els.orderList.addEventListener('click', handleOrderAction);
 els.actionForm.addEventListener('submit', submitAction);
 els.closeDialogBtn.addEventListener('click', () => els.actionDialog.close());
 els.dialogCancelBtn.addEventListener('click', () => els.actionDialog.close());
+
+els.customerLookup.addEventListener('input', event => {
+  clearLookupIfEditing();
+  clearTimeout(state.lookupSearchTimer);
+  const q = event.target.value.trim();
+  state.lookupSearchTimer = setTimeout(() => performLookup(q), 200);
+});
+
+els.customerLookup.addEventListener('focus', event => {
+  const q = event.target.value.trim();
+  if (q) performLookup(q);
+});
+
+els.customerLookupResults.addEventListener('click', handleLookupResultClick);
+
+document.addEventListener('click', event => {
+  if (!event.target.closest('.customer-lookup')) {
+    els.customerLookupResults.classList.add('hidden');
+  }
+});
+
+els.customerNameInput.addEventListener('input', clearLookupIfEditing);
+els.customerPhoneInput.addEventListener('input', clearLookupIfEditing);
+
+els.customerSearchInput.addEventListener('input', event => {
+  clearTimeout(state.listSearchTimer);
+  state.listSearchTimer = setTimeout(renderCustomerList, 150);
+});
+
+els.customerList.addEventListener('click', event => {
+  const row = event.target.closest('[data-customer-id]');
+  if (!row) return;
+  loadCustomerProfile(row.dataset.customerId);
+});
+
+els.backToCustomerList.addEventListener('click', () => {
+  state.currentCustomerId = null;
+  state.customerProfile = null;
+  els.customerProfileView.classList.add('hidden');
+  els.customerListView.classList.remove('hidden');
+  loadCustomers();
+});
 
 loadDashboard().catch(error => {
   els.orderList.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;

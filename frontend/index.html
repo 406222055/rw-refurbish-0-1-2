@@ -13,6 +13,10 @@
         <h1>二手设备翻新工单</h1>
       </div>
       <div class="top-actions">
+        <div class="nav-tabs" role="tablist">
+          <button class="nav-tab active" data-view="dashboard" role="tab">工单看板</button>
+          <button class="nav-tab" data-view="customers" role="tab">客户档案</button>
+        </div>
         <select id="statusFilter" aria-label="按状态筛选"></select>
         <button id="refreshBtn" class="secondary-btn" type="button">刷新</button>
       </div>
@@ -20,53 +24,88 @@
 
     <main class="layout">
       <section class="workspace">
-        <div class="stats-grid">
-          <div class="stat-tile">
-            <span>全部工单</span>
-            <strong id="totalOrders">0</strong>
+        <div id="dashboardView">
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <span>全部工单</span>
+              <strong id="totalOrders">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>待诊断</span>
+              <strong id="pendingDiagnosis">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>翻新中</span>
+              <strong id="inRefurbishment">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>待交付</span>
+              <strong id="readyCount">0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>报价金额</span>
+              <strong id="quotedAmount">¥0</strong>
+            </div>
+            <div class="stat-tile">
+              <span>预计毛利</span>
+              <strong id="grossProfit">¥0</strong>
+            </div>
           </div>
-          <div class="stat-tile">
-            <span>待诊断</span>
-            <strong id="pendingDiagnosis">0</strong>
+
+          <div class="section-head">
+            <div>
+              <h2>工单队列</h2>
+              <p>从收机到诊断、报价、翻新、质检、交付。</p>
+            </div>
           </div>
-          <div class="stat-tile">
-            <span>翻新中</span>
-            <strong id="inRefurbishment">0</strong>
-          </div>
-          <div class="stat-tile">
-            <span>待交付</span>
-            <strong id="readyCount">0</strong>
-          </div>
-          <div class="stat-tile">
-            <span>报价金额</span>
-            <strong id="quotedAmount">¥0</strong>
-          </div>
-          <div class="stat-tile">
-            <span>预计毛利</span>
-            <strong id="grossProfit">¥0</strong>
-          </div>
+          <div id="orderList" class="order-list"></div>
         </div>
 
-        <div class="section-head">
-          <div>
-            <h2>工单队列</h2>
-            <p>从收机到诊断、报价、翻新、质检、交付。</p>
+        <div id="customersView" class="hidden">
+          <div id="customerListView">
+            <div class="section-head">
+              <div>
+                <h2>客户列表</h2>
+                <p>按电话或姓名搜索客户，查看历史工单、设备和交付结论。</p>
+              </div>
+              <div class="customer-search-wrap">
+                <input id="customerSearchInput" type="search" placeholder="搜索客户姓名或电话…" />
+              </div>
+            </div>
+            <div id="customerList" class="customer-list"></div>
+          </div>
+
+          <div id="customerProfileView" class="hidden">
+            <div class="section-head">
+              <div>
+                <button id="backToCustomerList" class="secondary-btn" type="button">← 返回客户列表</button>
+              </div>
+            </div>
+            <div id="customerProfile"></div>
           </div>
         </div>
-        <div id="orderList" class="order-list"></div>
       </section>
 
       <aside class="side-panel">
         <h2>登记设备</h2>
         <form id="intakeForm" class="form-grid">
+          <label class="full">
+            搜索已有客户
+            <div class="customer-lookup">
+              <input id="customerLookup" type="search" autocomplete="off" placeholder="输入姓名或电话搜索，查无结果请在下方填写新建" />
+              <div id="customerLookupResults" class="customer-lookup-results hidden"></div>
+            </div>
+            <input type="hidden" name="customerId" id="customerId" />
+          </label>
           <label>
             客户姓名
-            <input name="customerName" required value="赵启明" />
+            <input name="customerName" id="customerNameInput" required value="赵启明" />
           </label>
           <label>
             联系电话
-            <input name="customerPhone" required value="13700003333" />
+            <input name="customerPhone" id="customerPhoneInput" required value="13700003333" />
           </label>
+          <p id="customerMatchHint" class="form-message"></p>
           <label>
             来源
             <select name="source">
